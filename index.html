@@ -3015,11 +3015,12 @@ async function exportReg(){toast(t("exporting"));let rows=regRows([]);
     await saveWB(wb,"수입검사관리대장_"+S.regMonth+".xlsx")}catch(e){console.error(e);toast("Excel: "+e.message)}}
 async function exportCert(lotId,evId){const L=S.lots.get(lotId);if(!L)return;const e=(evId&&S.events.find(x=>x.id===evId))||L.ins;if(!e)return;toast(t("exporting"));
   try{const wb=await tplWB();wb.removeWorksheet(wb.getWorksheet("관리대장").id);const ws=wb.getWorksheet("성적서");const it=itemOf(L.pn)||{};const d=e.d;const dt=new Date(e.ts);
-    const set=(a,v)=>{ws.getCell(a).value=v};
-    set("N1",L.sup||"");set("N3",dt.getFullYear()+"년 "+(dt.getMonth()+1)+"월 "+dt.getDate()+"일");set("F5",it.prod||"");set("M5",L.name||it.name||"");set("U5",it.es||"");
+    const set=(a,v)=>{ws.getCell(a).value=v};const ES=LANG==="es";const pk=x=>{const p=String(x||"").split(" / ");return ES?(p[1]||p[0]):p[0]};
+    if(ES){ws.name="Certificado";const LB={A1:" Certificado de inspección de entrada",K1:"Proveedor",S1:"",S2:"Área",S3:"elab.",S4:"",T1:"Elaboró",V1:"Revisó",X1:"Aprobó",K3:"Fecha",A5:"Modelo",J5:"Nombre",R5:"Descripción",A6:"No. de parte",J6:"LOT NO.",R6:"Tamaño LOT",A7:"Material",J7:"Tipo",R7:"No. cambio",A8:"Aceptadas / Inspecc.",J8:"Clasificación",A9:"Croquis",W23:"Unidad",W24:"Aceptado",W25:"Rechazado",W26:"Concesión",W27:"Leyenda",B28:"Característica",D28:"Método y especificación",J28:"Mediciones",T28:"Prom.",X28:"Juicio",A38:"Juicio final",I38:"Nota",A40:"Acción",D40:"□Devolución □Selección □Concesión"};Object.entries(LB).forEach(([a,v])=>{ws.getCell(a).value=v});["S2","S3"].forEach(a=>{const c=ws.getCell(a);c.font=Object.assign({},c.font||{},{size:7})})}
+    set("N1",L.sup||"");set("N3",ES?pad(dt.getDate())+"/"+pad(dt.getMonth()+1)+"/"+dt.getFullYear():dt.getFullYear()+"년 "+(dt.getMonth()+1)+"월 "+dt.getDate()+"일");set("F5",it.prod||"");set("M5",L.name||it.name||"");set("U5",it.es||"");
     set("F6",L.pn);set("M6",L.id+(L.slot?" / "+L.slot:""));set("U6",L.qty);set("X6",L.unit||"EA");set("F7","");
     const rows=d.rows||[];let bad=0;for(let k=0;k<5;k++){if(rows.some(r=>r.t==="num"?(()=>{const v=num((r.x||[])[k]);return isFinite(v)&&!inLim(r,v)})():r.ox==="X"))bad++}set("F8",(5-bad)+" / 5");
-    set("M8","□개발신설  ■양산중  □설변  □금형재제작  □기타");set("T2",e.by||"");
+    set("M8",ES?"□Desarrollo  ■Producción  □Cambio ing.  □Molde nuevo  □Otro":"□개발신설  ■양산중  □설변  □금형재제작  □기타");set("T2",e.by||"");
     // table body: unmerge template block rows 30-37 and draw one row per item (move footer down if needed)
     const merges=(ws.model.merges||[]).slice();merges.forEach(m=>{const mm=m.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);if(mm&&+mm[2]>=30)ws.unMergeCells(m)});
     const need=Math.max(8,rows.length);const foot=[];for(let r=38;r<=41;r++){const row=[];for(let c=1;c<=25;c++){const cell=ws.getCell(r,c);row.push({v:cell.value,s:JSON.parse(JSON.stringify(cell.style||{}))});cell.value=null;cell.style={}}foot.push({h:ws.getRow(r).height,row})}
@@ -3027,18 +3028,18 @@ async function exportCert(lotId,evId){const L=S.lots.get(lotId);if(!L)return;con
     const COLS=[[1,1],[2,3],[4,9],[10,11],[12,13],[14,15],[16,17],[18,19],[20,21],[22,23],[24,25]];
     for(let i=0;i<need;i++){const rr=30+i;const r=rows[i];ws.getRow(rr).height=22;
       let vals=new Array(11).fill(null);
-      if(r){const kr=x=>String(x||"").split(" / ")[0];const name=r.kr;const spec=kr(specTx(r.spec))+(r.m?" ("+kr(r.m)+")":"");const xs=r.t==="num"?(r.x||[]).map(x=>{const v=num(x);return isFinite(v)?v:(x||null)}):["OK","","","",""].map((x,k)=>k===0?(r.ox==="O"?"OK":r.ox==="X"?"NG":r.ox==="-"?"N/A":""):null);
+      if(r){const name=ES?(r.es||r.kr):r.kr;const spec=pk(specTx(r.spec))+(r.m?" ("+pk(r.m)+")":"");const xs=r.t==="num"?(r.x||[]).map(x=>{const v=num(x);return isFinite(v)?v:(x||null)}):["OK","","","",""].map((x,k)=>k===0?(r.ox==="O"?"OK":r.ox==="X"?"NG":r.ox==="-"?"N/A":""):null);
         vals=[i+1,name,spec,...xs.slice(0,5).concat(new Array(5).fill(null)).slice(0,5),r.t==="num"?r.avg:null,r.t==="num"?r.r:null,r.j==="O"?"OK":r.j==="X"?"NG":""]}
       COLS.forEach(([c1,c2],k)=>{for(let c=c1;c<=c2;c++){const cell=ws.getCell(rr,c);cell.style=JSON.parse(JSON.stringify(cell.style||{}));cell.border={top:TH,bottom:TH,left:c===1?MD:(c===c1?TH:undefined),right:c===25?MD:(c===c2?TH:undefined)}}
         if(c2>c1)ws.mergeCells(rr,c1,rr,c2);const cell=ws.getCell(rr,c1);cell.value=vals[k];cell.font={name:"맑은 고딕",size:k===1||k===2?8:9,bold:k===10,italic:false,color:k===10&&vals[k]==="NG"?{argb:"FFD7141A"}:undefined};cell.alignment={vertical:"middle",horizontal:k===1||k===2?"left":"center",wrapText:true}})}
     const off=30+need-38;
     foot.forEach((f,i)=>{const rr=38+off+i;if(f.h)ws.getRow(rr).height=f.h;f.row.forEach((x,c)=>{const cell=ws.getCell(rr,c+1);cell.style=x.s;cell.value=x.v})});
     footM.forEach(m=>{const mm=m.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);ws.mergeCells(mm[1]+(+mm[2]+off)+":"+mm[3]+(+mm[4]+off))});
-    ws.getCell("D"+(38+off)).value=d.res==="OK"?" ■적합품  □부적합품":" □적합품  ■부적합품";
-    ws.getCell("K"+(38+off)).value=(d.def?"불량 "+d.def+" "+L.unit+"  ":"")+(d.note||"");
+    ws.getCell("D"+(38+off)).value=ES?(d.res==="OK"?" ■Aceptado  □Rechazado":" □Aceptado  ■Rechazado"):(d.res==="OK"?" ■적합품  □부적합품":" □적합품  ■부적합품");
+    ws.getCell("K"+(38+off)).value=(d.def?(ES?"NG ":"불량 ")+d.def+" "+L.unit+"  ":"")+(d.note||"");
     try{const sk=await skImg(L.pn,it.cat||L.cat);if(sk){const k=Math.min(415/sk.w,285/sk.h);const w=Math.round(sk.w*k),h=Math.round(sk.h*k);const id=wb.addImage({base64:sk.b64,extension:"png"});ws.addImage(id,{tl:{col:4.3+(415-w)/415*7,row:8.4+(285-h)/285*8},ext:{width:w,height:h},editAs:"oneCell"})}}catch(e){console.error(e)}
     ws.pageSetup.printArea="A1:Y"+(41+off);
-    await saveWB(wb,"수입검사성적서_"+L.pn+"_"+L.id+".xlsx")}catch(err){console.error(err);toast("Excel: "+err.message)}}
+    await saveWB(wb,(ES?"Certificado_Inspeccion_Entrada_":"수입검사성적서_")+L.pn+"_"+L.id+".xlsx")}catch(err){console.error(err);toast("Excel: "+err.message)}}
 async function skImg(pn,cat){const names=[pn];if(cat==="PIPE")names.push("_PIPE");
   for(const n of names){try{const r=await fetch("sk/"+encodeURIComponent(n)+".png",{cache:"no-cache"});if(!r.ok||!/image/.test(r.headers.get("content-type")||""))continue;const bl=await r.blob();const bm=await createImageBitmap(bl);const buf=new Uint8Array(await bl.arrayBuffer());let b="";for(let i=0;i<buf.length;i+=8192)b+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));return {b64:btoa(b),w:bm.width,h:bm.height}}catch(e){}}
   return null}
